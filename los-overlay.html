@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Last One Standing Overlay</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; background: transparent !important; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+    .stage { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+    @keyframes pop-in { 0% { transform: scale(0.7) translateY(20px); opacity: 0; } 70% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+
+    .card {
+        width: 280px; border-radius: 24px; text-align: center; padding: 20px 20px 24px;
+        background: linear-gradient(180deg, rgba(15,10,25,0.85), rgba(8,5,14,0.9));
+        border: 2.5px solid var(--bc, #4fb0ff);
+        box-shadow: 0 0 26px 2px var(--bc-glow, rgba(79,176,255,0.5)), 0 16px 34px rgba(0,0,0,0.55);
+        animation: pop-in 0.4s cubic-bezier(.2,.9,.25,1.2);
+    }
+    .card-title { font-size: 22px; font-weight: 900; color: #fff; letter-spacing: 1px; margin-bottom: 6px; text-shadow: 0 2px 6px rgba(0,0,0,0.6); }
+    .card-sub { font-size: 11.5px; color: rgba(255,255,255,0.6); margin-bottom: 14px; }
+
+    .timer-big { font-size: 40px; font-weight: 900; color: var(--bc, #4fb0ff); font-family: 'Consolas', monospace; margin-bottom: 14px; }
+    .timer-big.low { color: #ff5b5b; animation: pulse 0.8s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+    .gifter-avatar {
+        width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 10px;
+        background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.18), rgba(0,0,0,0.3));
+        border: 3px solid var(--bc, #4fb0ff); display: flex; align-items: center; justify-content: center;
+        font-size: 26px; font-weight: 900; color: #fff; overflow: hidden;
+    }
+    .gifter-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .gifter-name { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    .gifter-coins { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.5); border: 1.5px solid #ffd23f; border-radius: 999px; padding: 5px 16px; font-weight: 900; font-size: 14px; color: #ffd23f; }
+
+    .empty-hint { color: rgba(255,255,255,0.55); font-size: 13.5px; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="empty-hint">Chưa bắt đầu — mở tab Last One Standing để Start</div></div>
+<script>
+    const stage = document.getElementById('stage');
+    function fmtTime(sec) { sec = Math.max(0, Math.floor(sec)); const m = String(Math.floor(sec/60)).padStart(2,'0'); const s = String(sec%60).padStart(2,'0'); return `${m}:${s}`; }
+    function initial(p) { return (p.nickname || '?')[0].toUpperCase(); }
+    function avatarInner(p) { if (p.avatar) return `<img src="${p.avatar}" alt="" onerror="this.parentElement.textContent='${initial(p)}'" />`; return initial(p); }
+
+    function renderRunning(los) {
+        const low = los.remaining <= 3;
+        stage.innerHTML = `
+            <div class="card" style="--bc:#4fb0ff; --bc-glow:rgba(79,176,255,0.5)">
+                <div class="card-title">⏳ LAST ONE STANDING</div>
+                <div class="card-sub">Donate cuối cùng trước khi hết giờ sẽ thắng</div>
+                <div class="timer-big ${low ? 'low' : ''}">${fmtTime(los.remaining)}</div>
+                ${los.lastGifter ? `
+                    <div class="gifter-avatar">${avatarInner(los.lastGifter)}</div>
+                    <div class="gifter-name">${los.lastGifter.nickname}</div>
+                    <div class="gifter-coins">🪙 ${los.lastGifter.coins}</div>
+                ` : `<div class="empty-hint">Đang chờ người donate đầu tiên...</div>`}
+            </div>
+        `;
+    }
+
+    function renderWinner(los) {
+        const w = los.winner;
+        stage.innerHTML = `
+            <div class="card" style="--bc:#ffd23f; --bc-glow:rgba(255,210,63,0.5)">
+                <div class="card-title">🏆 WINNER</div>
+                <div class="card-sub">Người donate cuối cùng</div>
+                <div class="gifter-avatar">${avatarInner(w)}</div>
+                <div class="gifter-name">${w.nickname}</div>
+                <div class="gifter-coins">🪙 ${w.coins}</div>
+            </div>
+        `;
+    }
+
+    function render(data) {
+        const los = data.los;
+        if (los.running) renderRunning(los);
+        else if (los.winner) renderWinner(los);
+        else stage.innerHTML = '<div class="empty-hint">Chưa bắt đầu — mở tab Last One Standing để Start</div>';
+    }
+
+    let lastKey = '';
+    function timerOnly(data) {
+        const t = stage.querySelector('.timer-big');
+        if (t) { t.textContent = fmtTime(data.los.remaining); t.classList.toggle('low', data.los.remaining <= 3); }
+    }
+
+    async function poll() {
+        try {
+            const res = await fetch('/api/state', { cache: 'no-store' });
+            const data = await res.json();
+            const los = data.los;
+            const key = JSON.stringify({ running: los.running, winnerId: los.winner ? los.winner.uniqueId : null, gifterId: los.lastGifter ? los.lastGifter.uniqueId + ':' + los.lastGifter.coins : null });
+            if (key !== lastKey) { lastKey = key; render(data); }
+            else if (los.running) timerOnly(data);
+        } catch (e) {}
+    }
+    poll();
+    setInterval(poll, 500);
+</script>
+</body>
+</html>

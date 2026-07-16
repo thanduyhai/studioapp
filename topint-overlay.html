@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Top Interactions Overlay</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; background: transparent !important; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+    .stage { width: 100%; height: 100%; display: flex; align-items: flex-start; justify-content: center; gap: 16px; padding: 16px; flex-wrap: wrap; }
+
+    @keyframes fade-slide { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .col { width: 230px; display: flex; flex-direction: column; gap: 8px; }
+    .col-header {
+        display: flex; align-items: center; gap: 8px;
+        background: rgba(10,12,18,0.75); border-radius: 12px; padding: 10px 14px;
+        font-weight: 900; font-size: 14px; color: #fff; border: 1.5px solid var(--hc, #ff4f81);
+        box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    }
+    .col-header .total { margin-left: auto; font-size: 15px; color: var(--hc, #ff4f81); }
+
+    .row-item {
+        display: flex; align-items: center; gap: 8px;
+        background: rgba(10,12,18,0.68); border: 1.5px solid var(--rc, #333);
+        border-radius: 10px; padding: 7px 10px;
+        animation: fade-slide 0.3s ease;
+    }
+    .row-item.r1 { --rc: #ffd23f; } .row-item.r2 { --rc: #d6dbe6; } .row-item.r3 { --rc: #c98a4b; }
+    .rank-num { width: 18px; text-align: center; font-size: 12px; font-weight: 900; color: var(--rc, #888); flex-shrink: 0; }
+    .row-avatar {
+        width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,0.1);
+        border: 1.5px solid var(--rc, #555); display: flex; align-items: center; justify-content: center;
+        font-size: 10px; font-weight: 900; color: #fff; overflow: hidden; flex-shrink: 0;
+    }
+    .row-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .row-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-val { font-size: 12px; font-weight: 900; flex-shrink: 0; }
+
+    .empty-row { text-align: center; font-size: 11px; color: rgba(255,255,255,0.5); padding: 10px 0; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<script>
+    const stage = document.getElementById('stage');
+
+    function initial(p) { return (p.nickname || '?')[0].toUpperCase(); }
+    function avatarInner(p) {
+        if (p.avatar) return `<img src="${p.avatar}" alt="" onerror="this.parentElement.textContent='${initial(p)}'" />`;
+        return initial(p);
+    }
+
+    function rowHTML(p, i, valueLabel, valueKey) {
+        const rankClass = i === 0 ? 'r1' : i === 1 ? 'r2' : i === 2 ? 'r3' : '';
+        return `
+            <div class="row-item ${rankClass}">
+                <div class="rank-num">${i + 1}</div>
+                <div class="row-avatar">${avatarInner(p)}</div>
+                <div class="row-name">${p.nickname}</div>
+                <div class="row-val">${valueLabel} ${p[valueKey]}</div>
+            </div>
+        `;
+    }
+
+    function render(data) {
+        const it = data.interactions;
+        const likersHTML = it.topLikers.length
+            ? it.topLikers.map((p, i) => rowHTML(p, i, '❤️', 'likes')).join('')
+            : '<div class="empty-row">Chưa có tim nào</div>';
+        const giftersHTML = it.topGifters.length
+            ? it.topGifters.map((p, i) => rowHTML(p, i, '🪙', 'coins')).join('')
+            : '<div class="empty-row">Chưa có donate nào</div>';
+
+        stage.innerHTML = `
+            <div class="col">
+                <div class="col-header" style="--hc:#ff4f81">❤️ TOP TIM <span class="total">${it.totalLikes}</span></div>
+                ${likersHTML}
+            </div>
+            <div class="col">
+                <div class="col-header" style="--hc:#ffd23f">🪙 TOP XU</div>
+                ${giftersHTML}
+            </div>
+        `;
+    }
+
+    let lastKey = '';
+    async function poll() {
+        try {
+            const res = await fetch('/api/state', { cache: 'no-store' });
+            const data = await res.json();
+            const key = JSON.stringify(data.interactions);
+            if (key !== lastKey) { lastKey = key; render(data); }
+        } catch (e) {}
+    }
+    poll();
+    setInterval(poll, 1000);
+</script>
+</body>
+</html>

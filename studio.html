@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LIVE Studio</title>
+<style>
+    :root {
+        --bg: #0b0f18; --panel: #131a28; --panel-2: #1a2436; --border: #263252;
+        --ink: #eef2f8; --muted: #8a94ad; --orange: #ff9d2e; --orange-deep: #e07d00;
+        --green: #22c55e; --red: #e5484d; --blue: #4fb0ff;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); color: var(--ink); }
+
+    .topnav {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        background: var(--panel); border-bottom: 1px solid var(--border);
+        padding: 10px 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 15px; margin-right: 8px; white-space: nowrap; }
+    .brand .bolt { color: var(--orange); }
+
+    .tab-btn {
+        background: transparent; border: 1px solid transparent; color: var(--muted);
+        padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer;
+        display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .tab-btn:hover { background: var(--panel-2); color: var(--ink); }
+    .tab-btn.active { background: var(--orange); color: #1a0f00; }
+
+    .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .lang-toggle {
+        background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+        padding: 5px 12px; font-size: 11.5px; font-weight: 800; color: var(--muted);
+    }
+    .server-status {
+        display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+        background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+    }
+    .server-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    .content { padding: 20px; max-width: 1200px; margin: 0 auto; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .page-title { font-size: 20px; font-weight: 900; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .page-sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+
+    /* Home */
+    .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .home-card { cursor: pointer; transition: transform .15s, border-color .15s; }
+    .home-card:hover { transform: translateY(-2px); border-color: var(--orange); }
+    .home-card .icon { font-size: 26px; margin-bottom: 8px; }
+    .home-card .title { font-weight: 800; font-size: 14.5px; margin-bottom: 4px; }
+    .home-card .desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .badge-soon { display: inline-block; font-size: 9.5px; font-weight: 900; background: var(--panel-2); color: var(--muted); padding: 2px 8px; border-radius: 999px; margin-top: 8px; }
+
+    /* Overlay hub */
+    .overlay-row {
+        display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--border);
+        border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .overlay-row .name { font-weight: 800; font-size: 13.5px; min-width: 160px; }
+    .overlay-row input {
+        flex: 1; min-width: 200px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+        padding: 7px 10px; color: var(--orange); font-size: 11.5px; font-family: monospace;
+    }
+    .btn { border: none; border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: 12.5px; cursor: pointer; color: #fff; }
+    .btn-orange { background: linear-gradient(135deg, var(--orange-deep), var(--orange)); color: #1a0f00; }
+    .btn-gray { background: var(--panel-2); border: 1px solid var(--border); color: var(--ink); }
+    .btn-red { background: linear-gradient(135deg, #b5312f, var(--red)); }
+
+    /* Script manager */
+    .script-layout { display: grid; grid-template-columns: 260px 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 800px) { .script-layout { grid-template-columns: 1fr; } }
+    .script-list-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .add-btn {
+        width: 30px; height: 30px; border-radius: 8px; border: none; background: var(--orange); color: #1a0f00;
+        font-size: 18px; font-weight: 900; cursor: pointer; line-height: 1;
+    }
+    .script-item {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+        padding: 9px 12px; margin-bottom: 8px; cursor: pointer; font-size: 13px;
+    }
+    .script-item.active { border-color: var(--orange); }
+    .script-item .meta { min-width: 0; }
+    .script-item .fname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .script-item .fmeta { font-size: 10.5px; color: var(--muted); }
+    .script-item .del { background: none; border: none; color: var(--red); cursor: pointer; font-size: 13px; flex-shrink: 0; }
+    .empty-msg { color: var(--muted); font-size: 12.5px; padding: 16px 0; text-align: center; }
+
+    .editor-area textarea {
+        width: 100%; height: 420px; background: var(--panel-2); border: 1px solid var(--border);
+        border-radius: 10px; padding: 12px; color: var(--ink); font-family: 'Consolas', monospace;
+        font-size: 12.5px; resize: vertical;
+    }
+    .editor-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .editor-toolbar .fname-display { font-weight: 800; font-size: 14px; flex: 1; }
+
+    /* Iframe embed */
+    .iframe-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); height: 82vh; }
+    .iframe-wrap iframe { width: 100%; height: 100%; border: none; background: #fff; }
+
+    .coming-soon { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .coming-soon .icon { font-size: 40px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<div class="topnav" id="topnav">
+    <div class="brand"><span class="bolt">⚡</span> LIVE Studio</div>
+    <button class="tab-btn active" data-tab="home">🏠 Home</button>
+    <button class="tab-btn" data-tab="overlay">🖼️ Overlay</button>
+    <button class="tab-btn" data-tab="script">📝 Script</button>
+    <button class="tab-btn" data-tab="auction">🔨 Auction</button>
+    <button class="tab-btn" data-tab="pets">🌱 Pet Showcase</button>
+    <button class="tab-btn" data-tab="topint">❤️ Top Interactions</button>
+    <button class="tab-btn" data-tab="quotes">💬 Quotes</button>
+    <button class="tab-btn" data-tab="last">🏆 Last One Standing</button>
+    <div class="nav-right">
+        <div class="lang-toggle">VI</div>
+        <div class="server-status"><span class="server-dot"></span> Server online</div>
+    </div>
+</div>
+
+<div class="content">
+
+    <!-- HOME -->
+    <div class="tab-panel active" id="tab-home">
+        <div class="page-title">🏠 Home</div>
+        <div class="page-sub">Chọn công cụ bên dưới hoặc dùng thanh menu phía trên</div>
+        <div class="home-grid">
+            <div class="card home-card" data-goto="auction">
+                <div class="icon">🔨</div>
+                <div class="title">Auction</div>
+                <div class="desc">Đấu giá bằng xu donate TikTok Live — start/pause/reset, chỉnh giờ trực tiếp, tự phá hòa.</div>
+            </div>
+            <div class="card home-card" data-goto="pets">
+                <div class="icon">🌱</div>
+                <div class="title">Pet Showcase</div>
+                <div class="desc">Chọn seed/pet/gear, hiện overlay khung trao thưởng viền phát sáng theo độ hiếm.</div>
+            </div>
+            <div class="card home-card" data-goto="script">
+                <div class="icon">📝</div>
+                <div class="title">Script</div>
+                <div class="desc">Tạo và lưu các file text kịch bản (lời thoại, checklist, ghi chú...) ngay trên trình duyệt.</div>
+            </div>
+            <div class="card home-card" data-goto="overlay">
+                <div class="icon">🖼️</div>
+                <div class="title">Overlay</div>
+                <div class="desc">Danh sách link overlay trong suốt để dán vào TikTok Live Studio / OBS.</div>
+            </div>
+            <div class="card home-card" data-goto="topint">
+                <div class="icon">❤️</div>
+                <div class="title">Top Interactions</div>
+                <div class="desc">Bảng xếp hạng top tim, top xu donate trong buổi live.</div>
+            </div>
+            <div class="card home-card" data-goto="quotes">
+                <div class="icon">💬</div>
+                <div class="title">Quotes</div>
+                <div class="desc">Hiện câu nói/thông báo nổi trên màn hình live.</div>
+            </div>
+            <div class="card home-card" data-goto="last">
+                <div class="icon">🏆</div>
+                <div class="title">Last One Standing</div>
+                <div class="desc">Người tặng quà cuối cùng trước khi hết giờ sẽ thắng.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERLAY HUB -->
+    <div class="tab-panel" id="tab-overlay">
+        <div class="page-title">🖼️ Overlay</div>
+        <div class="page-sub">Copy link overlay tương ứng và dán vào TikTok Live Studio / OBS Browser Source</div>
+        <div class="card">
+            <div class="overlay-row">
+                <div class="name">🔨 Auction overlay</div>
+                <input type="text" id="linkAuction" readonly />
+                <button class="btn btn-orange" data-copy="linkAuction">📋 Copy</button>
+                <a class="btn btn-gray" id="openAuction" href="#" target="_blank">↗ Mở thử</a>
+            </div>
+            <div class="overlay-row">
+                <div class="name">🌱 Pet Showcase overlay</div>
+                <input type="text" id="linkPets" readonly />
+                <button class="btn btn-orange" data-copy="linkPets">📋 Copy</button>
+                <a class="btn btn-gray" id="openPets" href="#" target="_blank">↗ Mở thử</a>
+            </div>
+            <div class="overlay-row">
+                <div class="name">❤️ Top Interactions overlay</div>
+                <input type="text" id="linkTopint" readonly />
+                <button class="btn btn-orange" data-copy="linkTopint">📋 Copy</button>
+                <a class="btn btn-gray" id="openTopint" href="#" target="_blank">↗ Mở thử</a>
+            </div>
+            <div class="overlay-row">
+                <div class="name">🏆 Last One Standing overlay</div>
+                <input type="text" id="linkLos" readonly />
+                <button class="btn btn-orange" data-copy="linkLos">📋 Copy</button>
+                <a class="btn btn-gray" id="openLos" href="#" target="_blank">↗ Mở thử</a>
+            </div>
+            <div class="overlay-row">
+                <div class="name">💬 Quotes overlay</div>
+                <input type="text" id="linkQuotes" readonly />
+                <button class="btn btn-orange" data-copy="linkQuotes">📋 Copy</button>
+                <a class="btn btn-gray" id="openQuotes" href="#" target="_blank">↗ Mở thử</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT MANAGER -->
+    <div class="tab-panel" id="tab-script">
+        <div class="page-title">📝 Script</div>
+        <div class="page-sub">Tạo file text để lưu kịch bản / lời thoại / ghi chú — lưu thật trong thư mục <code>scripts/</code></div>
+        <div class="script-layout">
+            <div class="card">
+                <div class="script-list-header">
+                    <b style="font-size:13px;">Danh sách (<span id="scriptCount">0</span>)</b>
+                    <button class="add-btn" id="addScriptBtn" title="Tạo script mới">+</button>
+                </div>
+                <div id="scriptList"><div class="empty-msg">Chưa có script nào</div></div>
+            </div>
+            <div class="card editor-area">
+                <div class="editor-toolbar">
+                    <div class="fname-display" id="editorTitle">— Chọn hoặc tạo script —</div>
+                    <button class="btn btn-orange" id="saveScriptBtn" disabled>💾 Lưu</button>
+                    <button class="btn btn-red" id="deleteScriptBtn" disabled>🗑 Xoá</button>
+                </div>
+                <textarea id="scriptContent" placeholder="Nội dung script..." disabled></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUCTION (embed) -->
+    <div class="tab-panel" id="tab-auction">
+        <div class="page-title">🔨 Auction</div>
+        <div class="page-sub">Bảng điều khiển đấu giá đầy đủ</div>
+        <div class="iframe-wrap"><iframe src="auction-panel.html"></iframe></div>
+    </div>
+
+    <!-- PET SHOWCASE (embed) -->
+    <div class="tab-panel" id="tab-pets">
+        <div class="page-title">🌱 Pet Showcase</div>
+        <div class="page-sub">Chọn seed / pet / gear để hiện lên overlay khi trao thưởng</div>
+        <div class="iframe-wrap"><iframe src="petshow-menu.html"></iframe></div>
+    </div>
+
+    <!-- PLACEHOLDERS -->
+    <!-- TOP INTERACTIONS -->
+    <div class="tab-panel" id="tab-topint">
+        <div class="page-title">❤️ Top Interactions</div>
+        <div class="page-sub">Top tim và top xu donate — tính dồn cả buổi live (không reset theo ván Auction)</div>
+        <div class="card" style="margin-bottom:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="tiLikeName" placeholder="Tên khán giả" style="background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--ink);font-size:13px;" />
+            <input type="number" id="tiLikeCount" value="10" min="1" style="width:80px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--ink);font-size:13px;" />
+            <button class="btn btn-orange" id="tiFakeLikeBtn">❤️ Test tim</button>
+            <span style="color:var(--muted);font-size:12px;">(Test donate xu dùng chung nút "Tặng test" ở tab Auction)</span>
+            <button class="btn btn-red" id="tiResetBtn" style="margin-left:auto;">🔄 Reset toàn bộ</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <b>❤️ Top Tim</b><span id="tiTotalLikes" style="color:#ff4f81; font-weight:900;">0</span>
+                </div>
+                <div id="tiLikersList"></div>
+            </div>
+            <div class="card">
+                <div style="margin-bottom:10px;"><b>🪙 Top Xu</b></div>
+                <div id="tiGiftersList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- QUOTES -->
+    <div class="tab-panel" id="tab-quotes">
+        <div class="page-title">💬 Quotes</div>
+        <div class="page-sub">Gõ câu thông báo, bấm hiện lên overlay, tự ẩn sau số giây đã đặt</div>
+        <div class="card">
+            <textarea id="quoteText" placeholder="Nhập nội dung..." style="width:100%; height:90px; background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px; color:var(--ink); font-size:14px; resize:vertical; margin-bottom:10px;"></textarea>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label style="font-size:12.5px; color:var(--muted);">Hiện trong (giây)</label>
+                <input type="number" id="quoteDuration" value="6" min="1" style="width:70px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--ink);" />
+                <button class="btn btn-orange" id="quoteShowBtn">💬 Hiện lên overlay</button>
+                <button class="btn btn-gray" id="quoteHideBtn">✖ Ẩn ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LAST ONE STANDING -->
+    <div class="tab-panel" id="tab-last">
+        <div class="page-title">🏆 Last One Standing</div>
+        <div class="page-sub">Người donate cuối cùng trước khi hết giờ (không tính ai nhiều xu nhất) sẽ thắng</div>
+        <div class="card" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <label style="font-size:12.5px; color:var(--muted);">Thời gian chờ mỗi lượt (giây)</label>
+            <input type="number" id="losTimeout" value="10" min="1" style="width:80px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--ink);" />
+            <button class="btn btn-orange" id="losStartBtn">▶ Start</button>
+            <button class="btn btn-gray" id="losResetBtn">↺ Reset</button>
+            <div id="losCountdown" style="margin-left:auto; font-size:22px; font-weight:900; color:var(--blue); font-family:Consolas,monospace;">00:10</div>
+        </div>
+        <div class="card">
+            <div id="losStatus" style="font-size:13.5px; color:var(--muted);">Chưa bắt đầu</div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const $ = id => document.getElementById(id);
+
+    // ── Tabs ──
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll('[data-goto]').forEach(el => {
+        el.addEventListener('click', () => switchTab(el.dataset.goto));
+    });
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+        if (tab === 'script') loadScripts();
+    }
+
+    // ── Overlay hub links ──
+    const base = window.location.href.replace(/studio\.html.*$/, '');
+    $('linkAuction').value = base + 'auction-overlay.html';
+    $('openAuction').href = base + 'auction-overlay.html';
+    $('linkPets').value = base + 'petshow-overlay.html';
+    $('openPets').href = base + 'petshow-overlay.html';
+    $('linkTopint').value = base + 'topint-overlay.html';
+    $('openTopint').href = base + 'topint-overlay.html';
+    $('linkLos').value = base + 'los-overlay.html';
+    $('openLos').href = base + 'los-overlay.html';
+    $('linkQuotes').value = base + 'quotes-overlay.html';
+    $('openQuotes').href = base + 'quotes-overlay.html';
+    document.querySelectorAll('[data-copy]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const input = $(btn.dataset.copy);
+            input.select();
+            navigator.clipboard.writeText(input.value).then(() => {
+                const old = btn.textContent;
+                btn.textContent = '✅ Đã copy';
+                setTimeout(() => btn.textContent = old, 1400);
+            });
+        });
+    });
+
+    // ── Script manager ──
+    let currentScript = null;
+
+    async function api(url, body) {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+        return res.json();
+    }
+
+    async function loadScripts() {
+        const res = await fetch('/api/scripts');
+        const data = await res.json();
+        $('scriptCount').textContent = data.scripts.length;
+        const list = $('scriptList');
+        if (data.scripts.length === 0) {
+            list.innerHTML = '<div class="empty-msg">Chưa có script nào</div>';
+            return;
+        }
+        list.innerHTML = data.scripts.map(s => `
+            <div class="script-item ${s.name === currentScript ? 'active' : ''}" data-name="${s.name}">
+                <div class="meta">
+                    <div class="fname">${s.name}</div>
+                    <div class="fmeta">${new Date(s.updatedAt).toLocaleString('vi-VN')} · ${s.size}B</div>
+                </div>
+                <button class="del" data-del="${s.name}">🗑</button>
+            </div>
+        `).join('');
+
+        list.querySelectorAll('.script-item').forEach(el => {
+            el.addEventListener('click', (e) => { if (!e.target.dataset.del) openScript(el.dataset.name); });
+        });
+        list.querySelectorAll('[data-del]').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (!confirm('Xoá script "' + btn.dataset.del + '"?')) return;
+                await api('/api/scripts/delete', { name: btn.dataset.del });
+                if (currentScript === btn.dataset.del) closeEditor();
+                loadScripts();
+            });
+        });
+    }
+
+    async function openScript(name) {
+        const res = await api('/api/scripts/get', { name });
+        if (!res.ok) return;
+        currentScript = name;
+        $('editorTitle').textContent = name;
+        $('scriptContent').value = res.content;
+        $('scriptContent').disabled = false;
+        $('saveScriptBtn').disabled = false;
+        $('deleteScriptBtn').disabled = false;
+        loadScripts();
+    }
+
+    function closeEditor() {
+        currentScript = null;
+        $('editorTitle').textContent = '— Chọn hoặc tạo script —';
+        $('scriptContent').value = '';
+        $('scriptContent').disabled = true;
+        $('saveScriptBtn').disabled = true;
+        $('deleteScriptBtn').disabled = true;
+    }
+
+    $('addScriptBtn').addEventListener('click', async () => {
+        const name = prompt('Tên script mới (không cần .txt):');
+        if (!name || !name.trim()) return;
+        const res = await api('/api/scripts', { name: name.trim(), content: '' });
+        if (!res.ok) { alert(res.error || 'Không tạo được'); return; }
+        await loadScripts();
+        openScript(res.name);
+    });
+
+    $('saveScriptBtn').addEventListener('click', async () => {
+        if (!currentScript) return;
+        await api('/api/scripts/save', { name: currentScript, content: $('scriptContent').value });
+        const btn = $('saveScriptBtn');
+        const old = btn.textContent;
+        btn.textContent = '✅ Đã lưu';
+        setTimeout(() => btn.textContent = old, 1200);
+        loadScripts();
+    });
+
+    $('deleteScriptBtn').addEventListener('click', async () => {
+        if (!currentScript || !confirm('Xoá script "' + currentScript + '"?')) return;
+        await api('/api/scripts/delete', { name: currentScript });
+        closeEditor();
+        loadScripts();
+    });
+
+    loadScripts();
+
+    // ── Top Interactions ──
+    async function studioApi(url, body) {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+        return res.json();
+    }
+
+    function avatarLetter(p) { return (p.nickname || '?')[0].toUpperCase(); }
+    function avatarHTML(p) {
+        if (p.avatar) return `<img src="${p.avatar}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.textContent='${avatarLetter(p)}'" />`;
+        return avatarLetter(p);
+    }
+    function miniRow(p, valLabel, valKey) {
+        return `<div style="display:flex;align-items:center;gap:8px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;margin-bottom:6px;">
+            <div style="width:26px;height:26px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;overflow:hidden;flex-shrink:0;">${avatarHTML(p)}</div>
+            <div style="flex:1;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.nickname}</div>
+            <div style="font-size:12.5px;font-weight:900;color:var(--orange);">${valLabel} ${p[valKey]}</div>
+        </div>`;
+    }
+
+    $('tiFakeLikeBtn').addEventListener('click', async () => {
+        const nickname = $('tiLikeName').value.trim() || 'test_user';
+        const count = Number($('tiLikeCount').value) || 1;
+        await studioApi('/api/fake-like', { nickname, count });
+    });
+    $('tiResetBtn').addEventListener('click', async () => {
+        if (confirm('Reset toàn bộ Top Interactions?')) await studioApi('/api/interactions/reset');
+    });
+
+    // ── Quotes ──
+    $('quoteShowBtn').addEventListener('click', async () => {
+        const text = $('quoteText').value.trim();
+        if (!text) { alert('Nhập nội dung trước'); return; }
+        const duration = Number($('quoteDuration').value) || 6;
+        await studioApi('/api/quote', { text, duration });
+    });
+    $('quoteHideBtn').addEventListener('click', () => studioApi('/api/quote/clear'));
+
+    // ── Last One Standing ──
+    $('losStartBtn').addEventListener('click', async () => {
+        await studioApi('/api/los/config', { timeoutSec: Number($('losTimeout').value) || 10 });
+        await studioApi('/api/los/control', { action: 'start' });
+    });
+    $('losResetBtn').addEventListener('click', () => studioApi('/api/los/control', { action: 'reset' }));
+
+    function fmtTime(sec) { sec = Math.max(0, Math.floor(sec)); const m = String(Math.floor(sec/60)).padStart(2,'0'); const s = String(sec%60).padStart(2,'0'); return `${m}:${s}`; }
+
+    async function pollStudio() {
+        try {
+            const res = await fetch('/api/state', { cache: 'no-store' });
+            const data = await res.json();
+
+            $('tiTotalLikes').textContent = data.interactions.totalLikes;
+            $('tiLikersList').innerHTML = data.interactions.topLikers.length
+                ? data.interactions.topLikers.map(p => miniRow(p, '❤️', 'likes')).join('')
+                : '<div class="empty-msg">Chưa có tim nào</div>';
+            $('tiGiftersList').innerHTML = data.interactions.topGifters.length
+                ? data.interactions.topGifters.map(p => miniRow(p, '🪙', 'coins')).join('')
+                : '<div class="empty-msg">Chưa có donate nào</div>';
+
+            if (document.activeElement !== $('losTimeout')) $('losTimeout').value = data.los.timeoutSec;
+            $('losCountdown').textContent = fmtTime(data.los.remaining);
+            if (data.los.running) {
+                $('losStatus').innerHTML = data.los.lastGifter
+                    ? `🟢 Đang chờ — người donate gần nhất: <b>${data.los.lastGifter.nickname}</b> (🪙 ${data.los.lastGifter.coins})`
+                    : '🟢 Đang chờ người donate đầu tiên...';
+            } else if (data.los.winner) {
+                $('losStatus').innerHTML = `🏆 Người thắng: <b>${data.los.winner.nickname}</b> (🪙 ${data.los.winner.coins})`;
+            } else {
+                $('losStatus').textContent = 'Chưa bắt đầu';
+            }
+        } catch (e) {}
+    }
+    pollStudio();
+    setInterval(pollStudio, 1000);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Grow A Garden — Showcase Overlay</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+        width: 100%;
+        height: 100%;
+        background: transparent !important;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        overflow: hidden;
+    }
+
+    .stage {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 14px;
+        padding: 18px;
+    }
+
+    @keyframes pop-in {
+        0% { transform: scale(0.6) translateY(20px); opacity: 0; }
+        70% { transform: scale(1.06) translateY(-2px); opacity: 1; }
+        100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    @keyframes rainbow-spin {
+        to { --angle: 360deg; }
+    }
+
+    @property --angle {
+        syntax: '<angle>';
+        initial-value: 0deg;
+        inherits: false;
+    }
+
+    .card {
+        position: relative;
+        width: 170px;
+        height: 170px;
+        border-radius: 18px;
+        background: radial-gradient(circle at 35% 20%, rgba(255,255,255,0.06), rgba(10, 22, 14, 0.88) 60%);
+        border: 2.5px solid var(--rc, #4fbf5f);
+        box-shadow:
+            0 0 0 1px rgba(255,255,255,0.05) inset,
+            0 0 18px 1px var(--rc, #4fbf5f),
+            0 10px 24px rgba(0,0,0,0.5);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 10px 10px 12px;
+        animation: pop-in 0.45s cubic-bezier(.2,.9,.25,1.2) backwards;
+    }
+
+    .card.rainbow {
+        border-color: transparent;
+        background:
+            radial-gradient(circle at 35% 20%, rgba(255,255,255,0.06), rgba(10, 22, 14, 0.88) 60%) padding-box,
+            conic-gradient(from var(--angle), #ff3b3b, #ffb347, #ffd23f, #5cd66d, #4fb0ff, #c26bff, #ff3b3b) border-box;
+        border: 2.5px solid transparent;
+        animation: pop-in 0.45s cubic-bezier(.2,.9,.25,1.2) backwards, rainbow-spin 3s linear infinite;
+        box-shadow: 0 0 20px 1px rgba(255,255,255,0.25), 0 10px 24px rgba(0,0,0,0.5);
+    }
+
+    .badge {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.3px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        color: #0b1a10;
+        background: var(--bc, #3fc1ff);
+        box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+    }
+    .badge.rainbow-badge {
+        background: conic-gradient(from var(--angle), #ff3b3b, #ffb347, #ffd23f, #5cd66d, #4fb0ff, #c26bff, #ff3b3b);
+        color: #0b1a10;
+        animation: rainbow-spin 3s linear infinite;
+    }
+
+    .thumb {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+        filter: drop-shadow(0 6px 10px rgba(0,0,0,0.5));
+        margin-bottom: 2px;
+    }
+
+    .qty {
+        font-size: 24px;
+        font-weight: 900;
+        color: #fff;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.65);
+        line-height: 1;
+        margin-top: 2px;
+    }
+
+    .name {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #eafff0;
+        text-shadow: 0 1px 5px rgba(0,0,0,0.7);
+        margin-top: 3px;
+        text-align: center;
+        line-height: 1.15;
+    }
+
+    .empty-hint {
+        color: rgba(255,255,255,0.55);
+        font-size: 14px;
+        text-align: center;
+        background: rgba(0,0,0,0.35);
+        padding: 10px 18px;
+        border-radius: 10px;
+    }
+
+    @media (max-width: 700px) {
+        .card { width: 120px; height: 120px; padding: 8px 8px 10px; border-radius: 14px; }
+        .thumb { width: 50px; height: 50px; }
+        .qty { font-size: 17px; }
+        .name { font-size: 9.5px; }
+        .badge { font-size: 7.5px; padding: 2px 6px; top: 6px; left: 6px; }
+    }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+    <div class="empty-hint">Chưa có item nào — thêm ?showcase=... vào URL</div>
+</div>
+
+<script src="items-data.js"></script>
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const staticEncoded = params.get('showcase');
+    const stage = document.getElementById('stage');
+
+    function cardHTML(sel, index) {
+        const item = ITEM_LOOKUP[sel.id];
+        if (!item) return '';
+
+        const isRainbow = !!VARIANT_IS_RAINBOW[sel.variant];
+        const rarityColor = RARITY_COLOR[item.rarity] || '#4fbf5f';
+        const variantLabel = VARIANT_LABEL[sel.variant];
+        const badgeColor = VARIANT_BADGE_COLOR[sel.variant];
+
+        const badge = variantLabel
+            ? `<div class="badge ${isRainbow ? 'rainbow-badge' : ''}" style="--bc:${isRainbow ? '' : badgeColor}">${variantLabel}</div>`
+            : '';
+
+        return `
+            <div class="card ${isRainbow ? 'rainbow' : ''}" style="--rc:${rarityColor}; animation-delay:${index * 0.08}s">
+                ${badge}
+                <img class="thumb" src="${item.image}" alt="${item.name}"
+                     onerror="this.src='https://placehold.co/200x200/0f1a14/4fbf5f?text=${encodeURIComponent(item.name)}'" />
+                <div class="qty">×${sel.qty}</div>
+                <div class="name">${item.name}</div>
+            </div>
+        `;
+    }
+
+    function renderStage(selections) {
+        if (!selections || selections.length === 0) {
+            stage.innerHTML = '<div class="empty-hint">Chưa có item nào — chọn ở petshow-menu.html</div>';
+            return;
+        }
+        stage.innerHTML = selections.map((s, i) => cardHTML(s, i)).join('');
+    }
+
+    // ─── Chế độ tĩnh (link cũ có ?showcase=...) — hiện 1 lần, không đổi ───
+    if (staticEncoded) {
+        renderStage(decodeShowcase(staticEncoded));
+    } else {
+        // ─── Chế độ live: hỏi server /api/state liên tục để tự cập nhật ───
+        let lastSnapshot = '';
+
+        async function pollState() {
+            try {
+                const res = await fetch('/api/pet-state', { cache: 'no-store' });
+                const data = await res.json();
+                const snapshot = JSON.stringify(data.state);
+                if (snapshot !== lastSnapshot) {
+                    lastSnapshot = snapshot;
+                    renderStage(data.state);
+                }
+            } catch (e) {
+                // Server chưa chạy hoặc mất kết nối — giữ nguyên hiển thị hiện tại, thử lại sau
+            }
+        }
+
+        pollState();
+        setInterval(pollState, 1000);
+    }
+</script>
+
+</body>
+</html>

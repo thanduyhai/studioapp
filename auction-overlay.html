@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Auction Overlay</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+        width: 100%; height: 100%;
+        background: transparent !important;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        overflow: hidden;
+    }
+
+    .stage {
+        width: 100%; height: 100%;
+        display: flex; align-items: center; justify-content: center;
+        padding: 16px;
+    }
+
+    /* ═══════════════ LEADERBOARD MODE ═══════════════ */
+    .board {
+        width: 270px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    @keyframes fade-slide {
+        from { opacity: 0; transform: translateY(-8px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .badge-pill {
+        display: flex; align-items: center; gap: 8px;
+        background: rgba(10, 12, 18, 0.72);
+        border: 1.5px solid var(--bc, #444);
+        border-radius: 12px;
+        padding: 9px 14px;
+        font-size: 13px; font-weight: 800; color: #fff;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+        animation: fade-slide 0.3s ease;
+    }
+    .badge-pill .icon { font-size: 15px; }
+    .badge-pill .label { flex: 1; letter-spacing: 0.3px; }
+    .badge-pill .chip {
+        font-size: 11.5px; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+        background: var(--chip-bg, #e5484d); color: #fff;
+    }
+
+    .badge-vouches { --bc: #ffd23f; color: #ffd23f; }
+    .badge-minimum-ok { --bc: #22c55e; }
+    .badge-minimum-set { --bc: #4fb0ff; }
+    .badge-delay { --bc: #e5484d; }
+
+    .countdown-box {
+        text-align: center;
+        background: rgba(10, 12, 18, 0.72);
+        border: 1.5px solid rgba(111, 216, 255, 0.5);
+        border-radius: 14px;
+        padding: 10px 0;
+        font-size: 30px; font-weight: 900; color: #6fd8ff;
+        font-family: 'Consolas', monospace; letter-spacing: 2px;
+        box-shadow: 0 0 18px 1px rgba(111,216,255,0.25);
+        animation: fade-slide 0.3s ease;
+    }
+    .countdown-box.low { color: #ff5b5b; border-color: rgba(255,91,91,0.6); box-shadow: 0 0 18px 1px rgba(255,91,91,0.3); }
+
+    .rank-card {
+        display: flex; align-items: center; gap: 10px;
+        background: rgba(10, 12, 18, 0.72);
+        border: 1.5px solid var(--rc, #333);
+        border-radius: 14px;
+        padding: 9px 12px;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.35), 0 0 14px -4px var(--rc, transparent);
+        animation: fade-slide 0.3s ease;
+    }
+    .rank-card.empty { border-style: dashed; opacity: 0.4; box-shadow: none; }
+    .rank-card.rank1 { --rc: #ffd23f; }
+    .rank-card.rank2 { --rc: #d6dbe6; }
+    .rank-card.rank3 { --rc: #c98a4b; }
+
+    .medal { font-size: 20px; width: 22px; text-align: center; flex-shrink: 0; }
+
+    .rank-avatar {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.18), rgba(0,0,0,0.3));
+        border: 2px solid var(--rc, #555);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 13px; font-weight: 900; color: #fff;
+        overflow: hidden; flex-shrink: 0;
+    }
+    .rank-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .rank-meta { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; }
+    .rank-name {
+        font-size: 13.5px; font-weight: 800; color: #fff;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .rank-coins {
+        display: flex; align-items: center; gap: 4px;
+        font-size: 13px; font-weight: 900; color: #ffd23f;
+        flex-shrink: 0;
+    }
+
+    .total-participants {
+        text-align: center; font-size: 11.5px; color: rgba(255,255,255,0.65);
+        background: rgba(10,12,18,0.55); border-radius: 999px; padding: 5px 12px;
+        margin-top: 2px;
+    }
+
+    /* ═══════════════ TIE BATTLE CARD (chỉ hiện khi hết giờ mà hòa) ═══════════════ */
+    @keyframes pop-in {
+        0% { transform: scale(0.7) translateY(20px); opacity: 0; }
+        70% { transform: scale(1.05); opacity: 1; }
+        100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .battle-card {
+        position: relative;
+        width: 300px;
+        border-radius: 26px;
+        background: linear-gradient(180deg, rgba(20, 8, 22, 0.85), rgba(10, 4, 12, 0.9));
+        border: 2.5px solid #ff2fb0;
+        box-shadow: 0 0 30px 2px rgba(255, 47, 176, 0.55), 0 16px 34px rgba(0,0,0,0.55);
+        padding: 20px 22px 24px;
+        text-align: center;
+        animation: pop-in 0.4s cubic-bezier(.2,.9,.25,1.2);
+    }
+    .battle-card .deco { position: absolute; top: 14px; font-size: 20px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6)); }
+    .battle-card .deco.left { left: 18px; transform: rotate(-25deg); }
+    .battle-card .deco.right { right: 18px; transform: rotate(25deg); }
+    .battle-title {
+        font-size: 26px; font-weight: 900; color: #fff;
+        text-shadow: 0 0 14px rgba(255,79,216,0.8), 0 2px 6px rgba(0,0,0,0.6);
+        letter-spacing: 2px; margin-bottom: 10px;
+    }
+    .coin-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: rgba(0,0,0,0.5); border: 1.5px solid #ffd23f;
+        border-radius: 999px; padding: 5px 16px; margin: 0 auto 16px;
+        font-weight: 900; font-size: 15px; color: #ffd23f;
+    }
+    .players-row { display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .player { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px; }
+    .player-avatar {
+        width: 66px; height: 66px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.15), rgba(0,0,0,0.3));
+        border: 2.5px solid #ffd23f;
+        display: flex; align-items: center; justify-content: center;
+        overflow: hidden; font-size: 22px; font-weight: 900; color: #fff;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+    }
+    .player-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .player-name {
+        font-size: 12.5px; font-weight: 800; color: #fff;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px;
+    }
+    .vs-mark { font-size: 18px; font-weight: 900; color: #ff4fd8; text-shadow: 0 0 10px rgba(255,79,216,0.8); flex-shrink: 0; }
+
+    .overtime-note {
+        margin-top: 14px; font-size: 12px; font-weight: 700; color: #ffd23f;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .battle-card.winner-card { border-color: #ffd23f; box-shadow: 0 0 30px 2px rgba(255, 210, 63, 0.55), 0 16px 34px rgba(0,0,0,0.55); }
+    .winner-title { font-size: 24px; font-weight: 900; color: #ffd23f; text-shadow: 0 0 14px rgba(255,210,63,0.8), 0 2px 6px rgba(0,0,0,0.6); letter-spacing: 1px; margin-bottom: 12px; }
+    .winner-avatar {
+        width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 10px;
+        background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.18), rgba(0,0,0,0.3));
+        border: 3px solid #ffd23f; display: flex; align-items: center; justify-content: center;
+        font-size: 30px; font-weight: 900; color: #fff; overflow: hidden;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    }
+    .winner-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .winner-name { font-size: 17px; font-weight: 800; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.7); margin-bottom: 10px; }
+    .winner-coins {
+        display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.5);
+        border: 1.5px solid #ffd23f; border-radius: 999px; padding: 6px 18px;
+        font-weight: 900; font-size: 16px; color: #ffd23f;
+    }
+
+    .empty-hint {
+        color: rgba(255,255,255,0.55); font-size: 14px; text-align: center;
+        background: rgba(0,0,0,0.35); padding: 10px 18px; border-radius: 10px;
+    }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+    <div class="empty-hint">Chưa có ván nào — mở auction-panel.html để bắt đầu</div>
+</div>
+
+<script>
+    const stage = document.getElementById('stage');
+
+    function fmtTime(sec) {
+        sec = Math.max(0, Math.floor(sec));
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+    }
+
+    function initial(p) { return (p.nickname || '?')[0].toUpperCase(); }
+
+    function avatarInner(p) {
+        if (p.avatar) return `<img src="${p.avatar}" alt="${p.nickname}" onerror="this.parentElement.textContent='${initial(p)}'" />`;
+        return initial(p);
+    }
+
+    const MEDAL = { 1: '🥇', 2: '🥈', 3: '🥉' };
+
+    function rankCardHTML(p, rank) {
+        if (!p) {
+            return `
+                <div class="rank-card rank${rank} empty">
+                    <div class="medal">${MEDAL[rank]}</div>
+                    <div class="rank-avatar">?</div>
+                    <div class="rank-meta"><span class="rank-name">—</span></div>
+                    <div class="rank-coins">🪙 0</div>
+                </div>
+            `;
+        }
+        return `
+            <div class="rank-card rank${rank}">
+                <div class="medal">${MEDAL[rank]}</div>
+                <div class="rank-avatar">${avatarInner(p)}</div>
+                <div class="rank-meta"><span class="rank-name">${p.nickname}</span>${rank === 1 ? '<span>⭐</span>' : ''}</div>
+                <div class="rank-coins">🪙 ${p.coins}</div>
+            </div>
+        `;
+    }
+
+    function renderBoard(data) {
+        const sorted = data.participants;
+        const minimumOk = data.config.minimum <= 0;
+
+        const parts = [];
+        parts.push(`
+            <div class="badge-pill badge-vouches"><span class="icon">⭐</span><span class="label">${data.vouches} VOUCHES</span></div>
+        `);
+        parts.push(
+            minimumOk
+                ? `<div class="badge-pill badge-minimum-ok"><span class="icon">✅</span><span class="label">NO MINIMUM</span></div>`
+                : `<div class="badge-pill badge-minimum-set"><span class="icon">🪙</span><span class="label">MIN ${data.config.minimum} XU</span></div>`
+        );
+        parts.push(`
+            <div class="badge-pill badge-delay"><span class="icon">🛡️</span><span class="label">SNIPE DELAY</span><span class="chip">${data.config.delaySec}S</span></div>
+        `);
+
+        const isLow = data.timer.running && data.timer.remaining <= 10;
+        parts.push(`<div class="countdown-box ${isLow ? 'low' : ''}">${fmtTime(data.timer.remaining)}</div>`);
+
+        parts.push(rankCardHTML(sorted[0] || null, 1));
+        parts.push(rankCardHTML(sorted[1] || null, 2));
+        parts.push(rankCardHTML(sorted[2] || null, 3));
+
+        parts.push(`<div class="total-participants">👥 Total participants: ${sorted.length}</div>`);
+
+        stage.innerHTML = `<div class="board">${parts.join('')}</div>`;
+    }
+
+    function renderTieCard(data) {
+        const a = data.tieBanner.a;
+        const b = data.tieBanner.b;
+        stage.innerHTML = `
+            <div class="battle-card">
+                <div class="deco left">🗡️</div>
+                <div class="deco right">🗡️</div>
+                <div class="battle-title">TIE</div>
+                <div class="coin-badge">🪙 ${a.coins}</div>
+                <div class="players-row">
+                    <div class="player">
+                        <div class="player-avatar">${avatarInner(a)}</div>
+                        <div class="player-name">@${a.uniqueId}</div>
+                    </div>
+                    <div class="vs-mark">VS</div>
+                    <div class="player">
+                        <div class="player-avatar">${avatarInner(b)}</div>
+                        <div class="player-name">@${b.uniqueId}</div>
+                    </div>
+                </div>
+                <div class="overtime-note">⏱ Thêm ${fmtTime(data.timer.remaining)} để phân định</div>
+            </div>
+        `;
+    }
+
+    function renderWinnerCard(data) {
+        const w = data.winnerReveal.winner;
+        stage.innerHTML = `
+            <div class="battle-card winner-card">
+                <div class="deco left">🎉</div>
+                <div class="deco right">🎉</div>
+                <div class="winner-title">🏆 WINNER</div>
+                <div class="winner-avatar">${avatarInner(w)}</div>
+                <div class="winner-name">${w.nickname}</div>
+                <div class="winner-coins">🪙 ${w.coins} xu</div>
+            </div>
+        `;
+    }
+
+    function render(data) {
+        // Ưu tiên: hết giờ có người thắng rõ ràng > đang overtime phá hòa > bảng xếp hạng
+        const showTieCard = data.inOvertime && data.tieBanner;
+        const showWinnerCard = !showTieCard && data.winnerReveal;
+
+        if (showWinnerCard) {
+            renderWinnerCard(data);
+        } else if (showTieCard) {
+            renderTieCard(data);
+        } else if (data.participants.length === 0) {
+            stage.innerHTML = '<div class="empty-hint">Chưa có ai tham gia</div>';
+        } else {
+            renderBoard(data);
+        }
+    }
+
+    let lastStructureKey = '';
+
+    function structureKey(data) {
+        // Chỉ những gì ảnh hưởng tới BỐ CỤC mới cần dựng lại DOM.
+        // remaining giây KHÔNG nằm trong key này để tránh giật mỗi giây.
+        return JSON.stringify({
+            mode: (data.inOvertime && data.tieBanner) ? 'tie' : (data.winnerReveal ? 'winner' : (data.participants.length === 0 ? 'empty' : 'board')),
+            p: data.participants.map(p => `${p.uniqueId}:${p.coins}:${p.nickname}:${p.avatar}`),
+            tieIds: data.tieBanner ? [data.tieBanner.a.uniqueId, data.tieBanner.b.uniqueId] : null,
+            winnerId: data.winnerReveal ? data.winnerReveal.winner.uniqueId : null,
+            vouches: data.vouches,
+            cfgMin: data.config.minimum,
+            cfgDelay: data.config.delaySec
+        });
+    }
+
+    // Chỉ cập nhật CHỮ số giây tại chỗ, không đụng tới DOM khác => hết giật
+    function updateTimerOnly(data) {
+        const cd = stage.querySelector('.countdown-box');
+        if (cd) {
+            cd.textContent = fmtTime(data.timer.remaining);
+            cd.classList.toggle('low', data.timer.running && data.timer.remaining <= 10);
+        }
+        const ot = stage.querySelector('.overtime-note');
+        if (ot) ot.textContent = `⏱ Thêm ${fmtTime(data.timer.remaining)} để phân định`;
+    }
+
+    async function pollState() {
+        try {
+            const res = await fetch('/api/state', { cache: 'no-store' });
+            const data = await res.json();
+            const key = structureKey(data);
+            if (key !== lastStructureKey) {
+                lastStructureKey = key;
+                render(data);
+            } else {
+                updateTimerOnly(data);
+            }
+        } catch (e) { /* server chưa chạy, giữ nguyên hiển thị */ }
+    }
+
+    pollState();
+    setInterval(pollState, 500);
+</script>
+
+</body>
+</html>
